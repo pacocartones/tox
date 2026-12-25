@@ -196,8 +196,7 @@ class TomlLoader(Loader[TomlTypes]):
 
     @override
     def substitute(self, value: str, conf: Config, args: ConfigLoadArgs, *, of_type: type[_V] | UnionType) -> str:
-        command: Final[bool] = of_type in {Command, list[Command]}
-        reference: Final[TomlReplaceLoader] = TomlReplaceLoader(conf, self, command=command)
+        reference: Final[TomlReplaceLoader] = TomlReplaceLoader(conf, self)
         if inspect.isclass(of_type) and issubclass(of_type, (PythonDeps, PythonConstraints)):
             return replace_requirement_lines(
                 conf,
@@ -209,7 +208,7 @@ class TomlLoader(Loader[TomlTypes]):
                     protect_host_value=protect_env_variables,
                 ),
             )
-        if command:
+        if of_type in {Command, list[Command]}:
             return replace_command_lines(conf, reference, value, args, single_command=of_type == Command)
         return replace_for(of_type)(conf, reference, value, args)
 
