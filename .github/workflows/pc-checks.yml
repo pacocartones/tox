@@ -1,0 +1,86 @@
+name: pc-checks
+on:
+  push:
+    branches: ["pc/r163-tox-IC1c-checks"]
+permissions:
+  contents: read
+env:
+  GREEN: 61435639de52209996be1698e890f7f09ea9d0bf
+  BASE: 9b921f9cf49d0760f2b0281d2c639dd11ae9b79d
+jobs:
+  tox:
+    name: tox ${{ matrix.env }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {env: "3.15", os: ubuntu-latest}
+          - {env: "3.11", os: ubuntu-latest}
+          - {env: "3.15", os: windows-latest}
+          - {env: type, os: ubuntu-latest}
+          - {env: type-min, os: ubuntu-latest}
+          - {env: docs, os: ubuntu-latest}
+          - {env: fix, os: ubuntu-latest}
+    steps:
+      - uses: actions/checkout@v7
+        with: {ref: "61435639de52209996be1698e890f7f09ea9d0bf", fetch-depth: 0, persist-credentials: false}
+      - uses: astral-sh/setup-uv@v10.4.2
+        with: {python-version: "3.15", enable-cache: false}
+      - if: runner.os == 'Windows'
+        shell: bash
+        run: echo "$USERPROFILE/.local/bin" >> $GITHUB_PATH
+      - run: uv python install 3.15 3.11
+      - run: uv tool install --python-preference only-managed --python 3.15 tox@.
+      - run: tox run --notest --skip-missing-interpreters false -e ${{ matrix.env }}
+      - run: tox run --skip-pkg-install -e ${{ matrix.env }}
+        env:
+          DIFF_AGAINST: 9b921f9cf49d0760f2b0281d2c639dd11ae9b79d
+          PYTEST_XDIST_AUTO_NUM_WORKERS: 4
+      - if: always()
+        shell: bash
+        run: git diff --stat && git status --short
+  mutants:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: no-template-guard, old: 'if self.install_template and key == "install_command"', new: 'if key == "install_command"'}
+          - {name: no-key-guard-ref, old: 'if self.install_template and key == "install_command"', new: 'if self.install_template'}
+          - {name: resolved-ref, old: 'return source.configured_install_command(self.args.chain)', new: 'return source[key]'}
+          - {name: no-command-guard, old: "            and self.command\n", new: ""}
+          - {name: no-chain-guard, old: "            and conf_args.chain\n            and conf_args.chain[-1].endswith(\".install_command\")\n", new: ""}
+          - {name: no-key-guard-string, old: "            and key == \"install_command\"\n            and self.command", new: "            and self.command"}
+          - {name: keep-repeats, file: types.py, old: 'elif arg != "{opts}" or not has_opts:', new: 'else:'}
+          - {name: drop-all-repeats, file: types.py, old: 'elif arg != "{opts}" or not has_opts:', new: 'elif arg not in template:'}
+          - {name: no-packages-guard, old: "            if isinstance(template, Command) and any(\n                arg == \"{packages}\" and not isinstance(arg, InstallLiteral) for arg in template.args\n            ):\n", new: "            if isinstance(template, Command):\n"}
+          - {name: literal-counts, old: "arg == \"{packages}\" and not isinstance(arg, InstallLiteral) for", new: "arg == \"{packages}\" for"}
+          - {name: no-type-guard-string, old: "if isinstance(template, Command) and any(", new: "if any("}
+          - {name: no-type-guard-sets, file: sets.py, old: "if not isinstance(command, Command):", new: "if False:"}
+          - {name: plain-stays-text, file: sets.py, old: "InstallPlaceholder(arg) if arg in InstallPlaceholder.VALUES and not isinstance(arg, InstallLiteral) else arg", new: "arg"}
+          - {name: literal-becomes-slot, file: sets.py, old: " and not isinstance(arg, InstallLiteral) else arg", new: " else arg"}
+          - {name: dash-always-parsed, file: sets.py, old: "parse_dash=command.ignore_exit_code", new: "parse_dash=True"}
+          - {name: resolved-string, old: "return stringify_install_command(template)", new: "pass"}
+    steps:
+      - uses: actions/checkout@v7
+        with: {ref: "61435639de52209996be1698e890f7f09ea9d0bf", fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.15"}
+      - run: python -m pip install -q -U pip && python -m pip install -q -e '.[completion]' --group test
+      - env:
+          OLD: ${{ matrix.old }}
+          NEW: ${{ matrix.new }}
+          TARGET: ${{ matrix.file }}
+        run: |
+          python - <<'PY'
+          import os, pathlib
+          path = pathlib.Path("src/tox/config", os.environ["TARGET"] or "loader/toml/_replace.py")
+          text = path.read_text(encoding="utf-8")
+          assert text.count(os.environ["OLD"]) == 1, text.count(os.environ["OLD"])
+          path.write_text(text.replace(os.environ["OLD"], os.environ["NEW"]), encoding="utf-8")
+          PY
+          git diff
+          python -m pytest tests/tox_env/python/pip/test_pip_install.py tests/config/source/test_toml_pyproject.py -k "toml or template or install_command" -n 4 -q
