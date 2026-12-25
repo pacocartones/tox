@@ -1,0 +1,33 @@
+name: pc-cases
+on: {push: {branches: ["pc/review-157-tox-cases"]}}
+permissions: {contents: read}
+jobs:
+  cases:
+    name: cases ${{ matrix.leg }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {leg: base, sha: 9b921f9cf49d0760f2b0281d2c639dd11ae9b79d}
+          - {leg: green, sha: 7b01cb0d18f6513a392d552ed102dc99b2a38fdc}
+          - {leg: merged, sha: d409a235a4d3bc41f984fa8cd2609fc53e2fe292}
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "${{ matrix.sha }}", fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.15"}
+      - run: python -m pip install -q ./src && git -C src log -1 --format='LEG %H' && python -X utf8 kit/cases.py
+  tests:
+    name: tests merged
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with: {ref: d409a235a4d3bc41f984fa8cd2609fc53e2fe292, fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.15"}
+      - run: python -m pip install -q uv && uv tool install -q --python 3.15 tox@. && git log -1 --format='LEG %H' && ~/.local/bin/tox run -e 3.15 -- -q -n 4 tests/config tests/tox_env/python/pip
