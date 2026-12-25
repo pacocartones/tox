@@ -1,11 +1,11 @@
 name: pc-checks
 on:
   push:
-    branches: ["pc/r157-tox-IC1-checks"]
+    branches: ["pc/r157-tox-IC1b-checks"]
 permissions:
   contents: read
 env:
-  GREEN: 86537decb0448b7832e816d549aeb21bd7f6007e
+  GREEN: 4651957bc519a084f1f5e211e43d23b3d8f73f68
   BASE: 9b921f9cf49d0760f2b0281d2c639dd11ae9b79d
 jobs:
   tox:
@@ -25,7 +25,7 @@ jobs:
           - {env: fix, os: ubuntu-latest}
     steps:
       - uses: actions/checkout@v7
-        with: {ref: "86537decb0448b7832e816d549aeb21bd7f6007e", fetch-depth: 0, persist-credentials: false}
+        with: {ref: "4651957bc519a084f1f5e211e43d23b3d8f73f68", fetch-depth: 0, persist-credentials: false}
       - uses: astral-sh/setup-uv@v10.4.2
         with: {python-version: "3.15", enable-cache: false}
       - if: runner.os == 'Windows'
@@ -60,7 +60,7 @@ jobs:
           - {name: resolved-string, old: "return stringify_install_command(template)", new: "pass"}
     steps:
       - uses: actions/checkout@v7
-        with: {ref: "86537decb0448b7832e816d549aeb21bd7f6007e", fetch-depth: 0, persist-credentials: false}
+        with: {ref: "4651957bc519a084f1f5e211e43d23b3d8f73f68", fetch-depth: 0, persist-credentials: false}
       - uses: actions/setup-python@v6
         with: {python-version: "3.15"}
       - run: python -m pip install -q -U pip && python -m pip install -q -e '.[completion]' --group test
