@@ -1,0 +1,40 @@
+# Fork-only proof, never sent upstream. scripts/fork_proof.py --kit py fills the @...@ and pushes this file alone to a new
+# branch of our fork, beside proof_kit.py (its docstring says what each part checks).
+name: pc-proof
+on:
+  push:
+    branches: ["pc/caza-187-tox-IC1c-proof"]
+permissions:
+  contents: read
+env:
+  KIT: py
+  BASE: "9b921f9cf49d0760f2b0281d2c639dd11ae9b79d"
+  RED: "37ea470be85327c174800d373913a75d38867eab"
+  GREEN: "7b01cb0d18f6513a392d552ed102dc99b2a38fdc"
+  REVERT: "d7daa9a51fbf7c015a6d9fb2ecca31043a3140fa"
+  MUTATION: ""
+  SETUP: "python -m pip install -q -U pip uv && python -m pip install -q -e '.[completion]' --group test"
+  RUNNER: "python -m pytest"
+  TEST: "tests/tox_env/python/pip/test_pip_install.py -k toml_reference_uses_own_options"
+  REASON: "assert \\[.*(--pre|packages)"
+  REPEAT: "10"
+  SUITE: "uv tool install -q --python 3.15 tox@. && DIFF_AGAINST=9b921f9cf49d0760f2b0281d2c639dd11ae9b79d PYTEST_XDIST_AUTO_NUM_WORKERS=4 ~/.local/bin/tox run -e 3.15"
+  CASES: "cases.py"
+jobs:
+  proof:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["alone", "suite-red", "suite-green", "cases"]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "7b01cb0d18f6513a392d552ed102dc99b2a38fdc", fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.15"}
+      - run: /usr/bin/python3 -X utf8 "$GITHUB_WORKSPACE/kit/proof_kit.py" "${{ matrix.part }}"
+        working-directory: src
