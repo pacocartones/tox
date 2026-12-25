@@ -1,0 +1,40 @@
+# Fork-only proof, never sent upstream. scripts/fork_proof.py --kit py fills the @...@ and pushes this file alone to a new
+# branch of our fork, beside proof_kit.py (its docstring says what each part checks).
+name: pc-proof
+on:
+  push:
+    branches: ["pc/caza-187-tox-IC1-proof"]
+permissions:
+  contents: read
+env:
+  KIT: py
+  BASE: "9b921f9cf49d0760f2b0281d2c639dd11ae9b79d"
+  RED: "426a7ccb3fd79991b9274b0a2f718bf21b6b527e"
+  GREEN: "b76600fd47ecb6b5e7927e92c94e4da0f669fda7"
+  REVERT: "2302c8553c0d66ad0c8ae53bb1fd461f9ae3b76b"
+  MUTATION: ""
+  SETUP: "python -m pip install -q -U pip && python -m pip install -q -e '.[completion]' --group test"
+  RUNNER: "python -m pytest"
+  TEST: "tests/tox_env/python/pip/test_pip_install.py -k toml_reference_uses_own_options"
+  REASON: "assert \\[.*(--pre|packages)"
+  REPEAT: "10"
+  SUITE: "python -m pytest tests -n auto --run-integration -q"
+  CASES: "cases.py"
+jobs:
+  proof:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["alone", "suite-red", "suite-green", "cases"]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "b76600fd47ecb6b5e7927e92c94e4da0f669fda7", fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.15"}
+      - run: /usr/bin/python3 -X utf8 "$GITHUB_WORKSPACE/kit/proof_kit.py" "${{ matrix.part }}"
+        working-directory: src
