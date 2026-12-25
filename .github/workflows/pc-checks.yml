@@ -1,11 +1,11 @@
 name: pc-checks
 on:
   push:
-    branches: ["pc/caza-187-tox-IC1b-checks"]
+    branches: ["pc/caza-187-tox-IC1c-checks"]
 permissions:
   contents: read
 env:
-  GREEN: 6e0f52c54274d5c9bdfc1eed4f3b018cdccf6c6e
+  GREEN: 7b01cb0d18f6513a392d552ed102dc99b2a38fdc
   BASE: 9b921f9cf49d0760f2b0281d2c639dd11ae9b79d
 jobs:
   tox:
@@ -25,7 +25,7 @@ jobs:
           - {env: fix, os: ubuntu-latest}
     steps:
       - uses: actions/checkout@v7
-        with: {ref: "6e0f52c54274d5c9bdfc1eed4f3b018cdccf6c6e", fetch-depth: 0, persist-credentials: false}
+        with: {ref: "7b01cb0d18f6513a392d552ed102dc99b2a38fdc", fetch-depth: 0, persist-credentials: false}
       - uses: astral-sh/setup-uv@v10.4.2
         with: {python-version: "3.15", enable-cache: false}
       - if: runner.os == 'Windows'
@@ -54,20 +54,22 @@ jobs:
           - {name: no-command-guard, old: "            and self.command\n", new: ""}
           - {name: no-chain-guard, old: "            and conf_args.chain\n            and conf_args.chain[-1].endswith(\".install_command\")\n", new: ""}
           - {name: no-key-guard-string, old: "            and key == \"install_command\"\n            and self.command", new: "            and self.command"}
+          - {name: keep-repeats, file: types.py, old: 'elif arg not in filled:', new: 'else:'}
           - {name: resolved-string, old: "return stringify_install_command(src.configured_install_command(conf_args.chain))", new: "pass"}
     steps:
       - uses: actions/checkout@v7
-        with: {ref: "6e0f52c54274d5c9bdfc1eed4f3b018cdccf6c6e", fetch-depth: 0, persist-credentials: false}
+        with: {ref: "7b01cb0d18f6513a392d552ed102dc99b2a38fdc", fetch-depth: 0, persist-credentials: false}
       - uses: actions/setup-python@v6
         with: {python-version: "3.15"}
       - run: python -m pip install -q -U pip && python -m pip install -q -e '.[completion]' --group test
       - env:
           OLD: ${{ matrix.old }}
           NEW: ${{ matrix.new }}
+          TARGET: ${{ matrix.file }}
         run: |
           python - <<'PY'
           import os, pathlib
-          path = pathlib.Path("src/tox/config/loader/toml/_replace.py")
+          path = pathlib.Path("src/tox/config", os.environ["TARGET"] or "loader/toml/_replace.py")
           text = path.read_text(encoding="utf-8")
           assert text.count(os.environ["OLD"]) == 1, text.count(os.environ["OLD"])
           path.write_text(text.replace(os.environ["OLD"], os.environ["NEW"]), encoding="utf-8")
