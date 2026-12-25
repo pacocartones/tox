@@ -263,6 +263,47 @@ def test_pip_install_command_toml_template_reference_keeps_slots(tox_project: To
 
 
 @pytest.mark.parametrize(
+    ("install_command", "overrides"),
+    [
+        pytest.param('{ replace = "ref", env = "source", key = "install_command" }', [], id="ref"),
+        pytest.param('[{ replace = "ref", env = "source", key = "install_command", extend = true }]', [], id="extend"),
+        pytest.param('["true"]', ["-x", "env.py.install_command={[env.source]install_command}"], id="override"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("source_pre", "pre", "expected"),
+    [
+        pytest.param("true", "false", ["echo", "packaging", "tail"], id="source-pre"),
+        pytest.param("false", "true", ["echo", "--pre", "packaging", "tail"], id="own-pre"),
+    ],
+)
+def test_pip_install_command_toml_reference_uses_own_options(
+    tox_project: ToxProjectCreator,
+    install_command: str,
+    overrides: list[str],
+    source_pre: str,
+    pre: str,
+    expected: list[str],
+) -> None:
+    outcome: Final[ToxRunOutcome] = tox_project({
+        "tox.toml": f"""
+        [env.source]
+        pip_pre = {source_pre}
+        install_command = ["echo", "{{opts}}", "{{packages}}", "tail"]
+
+        [env.py]
+        pip_pre = {pre}
+        install_command = {install_command}
+        """,
+    }).run("l", *overrides)
+    outcome.assert_success()
+
+    installer = outcome.state.envs["py"].installer
+    assert isinstance(installer, Pip)
+    assert installer.build_install_cmd(["packaging"]) == expected
+
+
+@pytest.mark.parametrize(
     ("install_command", "expected"),
     [
         pytest.param(
